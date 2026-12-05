@@ -1,0 +1,580 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Island</title>
+<meta name="description" content="Every business I run, and what it makes each month.">
+<link rel="icon" href="assets/favicon-32.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root { --navy:#0E1030; --navy2:#1A1D4A; --mute:#8E92C4; --yellow:#FBC406; --cyan:#3FE0D0; --sky1:#7FD8F0; --sky2:#BDEFF5; --sea1:#2BC4C8; --sea2:#0B8FB0; --sand:#F3D58A; --sand2:#E2B964; --grass:#6FD26A; --grass2:#3FAE57; }
+  html { background: var(--sea2); }
+  body { font-family: "VT323", monospace; color: var(--navy); min-height: 100vh; overflow-x: hidden; position: relative;
+         background: linear-gradient(var(--sky1) 0, var(--sky2) 520px, var(--sea1) 520px, var(--sea2) 1000px, var(--sea2)); }
+  .px { font-family: "Press Start 2P", monospace; letter-spacing: 2px; }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  a { color: inherit; text-decoration: none; }
+
+  /* ---------- loading screen (the boat) ---------- */
+  #loader { position: fixed; inset: 0; z-index: 100; cursor: pointer; transition: opacity .55s;
+            background: linear-gradient(#FF8C5A, #FFD68C 64%, #2B7FA8 64%); }
+  #loader.out { opacity: 0; pointer-events: none; }
+  #loader canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+  .ldui { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; text-align: center; }
+  .ldt { margin-top: 9vh; font-size: clamp(30px, 4.4vw, 60px); letter-spacing: 6px; color: var(--yellow); text-shadow: 6px 6px 0 var(--navy); }
+  .lds { margin-top: auto; margin-bottom: 7vh; white-space: nowrap; font-size: clamp(9px, 2.4vw, 16px); letter-spacing: 3px; color: #fff; }
+  .lds .dots { display: inline-block; width: 3em; text-align: left; }
+
+  /* ---------- HUD ---------- */
+  .hud { position: sticky; top: 0; z-index: 10; height: 76px; background: var(--navy); color: #fff; display: flex; align-items: center; padding: 0 40px; gap: 30px; }
+  .brand { display: flex; align-items: center; gap: 14px; font-size: 14px; white-space: nowrap; }
+  .brand img { width: 34px; height: 34px; image-rendering: pixelated; border-radius: 4px; }
+  .tabs { display: flex; gap: 10px; margin-left: 30px; }
+  .tab { font-size: 12px; padding: 12px 20px; border-radius: 30px; color: var(--mute); transition: color .15s, background .15s; }
+  .tab:hover { color: #fff; }
+  .tab.on { background: var(--yellow); color: var(--navy); }
+  .snd { background: none; border: 2px solid #2a2d5a; font-family: inherit; cursor: pointer; }
+  .snd.off { color: #4a4e80; }
+  .score { margin-left: auto; text-align: right; white-space: nowrap; }
+  .score small { display: block; font-size: 10px; color: var(--mute); margin-bottom: 8px; }
+  .score b { font-size: 20px; color: var(--yellow); }
+
+  .sun { position: absolute; width: 150px; height: 150px; border-radius: 50%; background: #FFE48A; left: 110px; top: 130px;
+         box-shadow: 0 0 0 26px rgba(255,228,138,.35); animation: pulse 4s ease-in-out infinite; }
+  @keyframes pulse { 50% { box-shadow: 0 0 0 34px rgba(255,228,138,.25); } }
+  .title { text-align: center; font-size: 34px; margin: 70px 20px 14px; position: relative; line-height: 1.4; }
+  .sub { text-align: center; font-size: 28px; opacity: .7; margin: 0 20px 44px; position: relative; }
+  .view { display: none; position: relative; }
+  .view.on { display: block; }
+
+  /* ---------- GAMES ---------- */
+  .grid { max-width: 1200px; margin: 0 auto; padding: 0 20px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 26px; position: relative; }
+  .card { height: 300px; border-radius: 22px; padding: 22px 22px 0; position: relative; background: #fff; border: 4px solid var(--navy);
+          text-align: left; transition: transform .18s ease; display: flex; flex-direction: column; justify-content: flex-start; align-items: flex-start; }
+  .card:hover { transform: translateY(-6px); }
+  .card:hover .sprite { animation: wiggle .5s ease-in-out; }
+  @keyframes wiggle { 25% { transform: rotate(-6deg); } 75% { transform: rotate(6deg); } }
+  .card .tag { font-size: 9px; display: inline-block; padding: 7px 10px; border-radius: 20px; background: var(--navy); color: var(--yellow); }
+  .card h2 { font-size: 15px; margin: 18px 0 6px; line-height: 1.5; }
+  .card p { font-size: 24px; opacity: .65; line-height: 1; }
+  .card .money { position: absolute; left: 22px; bottom: 76px; font-size: 18px; }
+  .card .money span { font-family: "VT323"; font-size: 22px; opacity: .6; letter-spacing: 0; }
+  .card .sprite { position: absolute; right: 18px; bottom: 70px; transform-origin: bottom center; }
+  .card .play { position: absolute; left: 22px; right: 22px; bottom: 18px; height: 44px; border-radius: 30px; background: var(--navy); color: var(--yellow);
+                display: grid; place-items: center; font-size: 12px; transition: background .15s, color .15s; }
+  .card:hover .play { background: var(--yellow); color: var(--navy); }
+  .card.ghost { background: rgba(255,255,255,.35); border: 4px dashed rgba(14,16,48,.35); color: rgba(14,16,48,.55); }
+  .card.ghost .tag { background: rgba(14,16,48,.25); color: #fff; }
+  .card.ghost .sprite { animation: float 2.4s ease-in-out infinite; }
+  @keyframes float { 50% { transform: translateY(-8px); } }
+  .card.seed { background: rgba(255,255,255,.55); border: 4px solid rgba(14,16,48,.35); }
+  .card.seed .tag { background: var(--yellow); color: var(--navy); }
+  .card.ghost .play, .card.seed .play { background: transparent; border: 3px solid rgba(14,16,48,.3); color: rgba(14,16,48,.55); }
+  #live { grid-template-columns: repeat(auto-fit, minmax(240px, 278px)); justify-content: center; }
+  .rowlabel { max-width: 1200px; margin: 46px auto 18px; padding: 0 20px; font-size: 13px; color: #fff; position: relative; }
+
+  /* ---------- ISLAND ---------- */
+  .isl-scroll { overflow-x: auto; overflow-y: hidden; }
+  /* the whole island fits in one screen : its width follows the height left under the HUD and above the dialog box */
+  :root { --mapw: min(100%, max(720px, calc((100vh - 210px) * 1.6))); }
+  .isl { position: relative; width: var(--mapw); margin: 0 auto; aspect-ratio: 1440 / 900; container-type: inline-size; }
+  .isl canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+  .isl-title { position: absolute; top: 3.5%; left: 0; right: 0; text-align: center; pointer-events: none; }
+  .isl-title h1 { font-size: clamp(22px, 2.4vw, 34px); }
+  .isl-title p { font-size: clamp(20px, 1.95vw, 28px); margin-top: 10px; }
+  .isl .hit { position: absolute; border-radius: 6px; }
+  .isl .sign { position: absolute; transform: translateX(-50%); white-space: nowrap; text-align: center; background: #8A5A2B; border: 4px solid #4E2F12; color: #FFF2C8; padding: 6px 10px 4px; transition: background .15s, color .15s; }
+  .isl .sign b { font-family: "Press Start 2P"; font-size: 9px; letter-spacing: 1px; display: block; margin-bottom: 3px; }
+  .isl .sign span { font-size: 21px; color: var(--yellow); }
+  .isl .sign.dim { opacity: .8; }
+  .isl .sign:hover, .isl .sign.hov { background: var(--yellow); color: var(--navy); opacity: 1; }
+  .isl .sign:hover span, .isl .sign.hov span { color: var(--navy); }
+  body.on-island .sun { display: none; }
+  body.on-island { background: #3EA8E0; }   /* same blue as the sea of the map, so its sides blend in */
+  /* status lights */
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 7px; vertical-align: 0; flex: none; }
+  .dot.live { background: #3BE37A; box-shadow: 0 0 6px 2px rgba(59,227,122,.85), 0 0 16px 6px rgba(59,227,122,.35); }
+  .dot.build { background: #FF9F1C; box-shadow: 0 0 6px 2px rgba(255,159,28,.85), 0 0 16px 6px rgba(255,159,28,.35); }
+  .dot.idea { background: #A9AEC2; box-shadow: 0 0 6px 2px rgba(169,174,194,.8), 0 0 14px 5px rgba(169,174,194,.3); }
+  /* the glows breathe softly */
+  .dot.live { animation: glowLive 2.6s ease-in-out infinite; }
+  .dot.build { animation: glowBuild 2.6s ease-in-out infinite .4s; }
+  .dot.idea { animation: glowIdea 3.4s ease-in-out infinite .8s; }
+  @keyframes glowLive { 50% { box-shadow: 0 0 9px 3px rgba(59,227,122,1), 0 0 26px 11px rgba(59,227,122,.5); } }
+  @keyframes glowBuild { 50% { box-shadow: 0 0 9px 3px rgba(255,159,28,1), 0 0 26px 11px rgba(255,159,28,.5); } }
+  @keyframes glowIdea { 50% { box-shadow: 0 0 8px 3px rgba(169,174,194,.95), 0 0 20px 8px rgba(169,174,194,.42); } }
+  @media (prefers-reduced-motion: reduce) { .dot { animation: none !important; } }
+  .card.build { background: rgba(255,255,255,.78); border: 4px dashed rgba(14,16,48,.45); }
+  .card.idea { background: rgba(255,255,255,.45); border: 4px solid rgba(14,16,48,.3); color: rgba(14,16,48,.7); }
+  .card.build .play, .card.idea .play { background: transparent; border: 3px solid rgba(14,16,48,.3); color: rgba(14,16,48,.6); }
+  .card.build .money, .card.idea .money { font-family: "VT323"; font-size: 26px; letter-spacing: 0; display: flex; align-items: center; gap: 8px; }
+  .fill.build { background: repeating-linear-gradient(90deg, #FF9F1C 0 12px, transparent 12px 15px); }
+  .isl .sign { text-align: left; }
+  .isl .sign b { display: flex; align-items: center; }
+  .isl .sign span { display: flex; align-items: center; gap: 6px; padding-left: 16px; }
+  .isl .sign.idea span { color: #D8D2C2; }
+  /* RPG map labels and dialog box */
+  .rpglab { position: absolute; z-index: 3; transform: translate(-50%, -100%); display: flex; align-items: center; gap: 6px; white-space: nowrap;
+            font-family: "Press Start 2P"; font-size: clamp(5px, .62cqw, 8px); letter-spacing: .08cqw; color: #fff; background: rgba(14,16,48,.86); border: 2px solid var(--navy); padding: .4cqw .55cqw; gap: .45cqw; }
+  .rpglab span { font-family: "VT323"; font-size: clamp(10px, 1.3cqw, 17px); letter-spacing: 0; color: var(--yellow); }
+  .rpglab .dot { width: clamp(5px, .62cqw, 8px); height: clamp(5px, .62cqw, 8px); margin-right: 0; }
+  .rpglab:hover { background: var(--yellow); color: var(--navy); } .rpglab:hover span { color: var(--navy); }
+  .rpglab.idea { opacity: .85; } .rpglab.hqlab { background: var(--yellow); color: var(--navy); }
+  .rpgdialog { position: relative; margin: 10px auto 0; width: min(calc(100% - 40px), var(--mapw)); background: #FFFDF5; border: 5px solid var(--navy); border-radius: 10px; box-shadow: inset 0 0 0 4px #9FD6F0;
+               padding: 12px 22px; font-family: "Press Start 2P"; font-size: clamp(10px, 1vw, 14px); line-height: 2; color: var(--navy); pointer-events: none; }
+  .rpgdialog b { color: #C2502F; } .rpgdialog span { position: absolute; right: 2%; bottom: 10%; color: #C2502F; animation: blink 1s steps(2) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  .isl .hqsign { background: var(--yellow); color: var(--navy); border-color: var(--navy); font-family: "Press Start 2P"; font-size: 9px; letter-spacing: 1px; padding: 7px 9px; text-align: center; }
+  .isl .hqsign:hover { background: #fff; }
+  /* ---------- HQ : the page behind the cabin ---------- */
+  .hq { position: fixed; inset: 0; z-index: 15; background: rgba(14,16,48,.72); display: none; overflow-y: auto; padding: 96px 24px 24px; }
+  .hq.on { display: block; }
+  .hqscreen { max-width: 1360px; margin: 0 auto; background: var(--navy); color: #fff; border: 4px solid var(--yellow); border-radius: 26px; padding: 28px 32px 32px; position: relative; }
+  .hqhead { display: flex; align-items: center; gap: 22px; margin-bottom: 22px; }
+  .hqhead h1 { font-size: 22px; } .hqhead p { font-size: 22px; color: var(--mute); margin-top: 8px; }
+  .hqhead .close { margin-left: auto; font-size: 13px; color: var(--mute); padding: 8px; } .hqhead .close:hover { color: #fff; }
+  .hqgoals { display: grid; grid-template-columns: repeat(4, 1fr) 1.2fr; gap: 16px; margin-bottom: 18px; }
+  .hqpanel { background: var(--navy2); border-radius: 16px; padding: 16px 18px; }
+  .hqpanel h2 { font-size: 10px; color: var(--yellow); margin-bottom: 14px; }
+  .hqby { font-size: 17px; color: var(--mute); margin-top: 6px; }
+  .hqpanel .l { display: flex; justify-content: space-between; font-size: 21px; margin-bottom: 6px; } .hqpanel .l span { color: var(--mute); }
+  .hqbar { height: 14px; border: 2px solid #fff; border-radius: 4px; padding: 2px; } .hqbar i { display: block; height: 100%; background: repeating-linear-gradient(90deg, var(--yellow) 0 9px, transparent 9px 11px); }
+  .hqbar.b i { background: repeating-linear-gradient(90deg, #FF9F1C 0 9px, transparent 9px 11px); }
+  .ok { color: #3BE37A; }
+  .hqnext { border: 3px dashed #4C5088; border-radius: 16px; padding: 14px 16px; display: flex; gap: 14px; align-items: center; }
+  .hqnext b { font-family: "Press Start 2P"; font-size: 10px; color: var(--yellow); display: block; margin-bottom: 8px; line-height: 1.7; } .hqnext p { font-size: 20px; color: #C9CBEA; line-height: 1.05; }
+  .hqlater { font-size: 20px; color: var(--mute); margin: -4px 0 16px; }
+  .hqcols { display: grid; grid-template-columns: 1fr 1.5fr 1fr; gap: 16px; align-items: start; }
+  .hqcol { background: #151840; border-radius: 16px; padding: 14px; }
+  .hqcol h3 { font-size: 10px; display: flex; align-items: center; margin-bottom: 12px; } .hqcol h3 span { margin-left: auto; color: var(--mute); }
+  .hqcards { display: grid; gap: 9px; } .hqcol.mid .hqcards { grid-template-columns: 1fr 1fr; }
+  .hqc { background: #1F2358; border-radius: 12px; padding: 10px 12px; display: flex; gap: 10px; align-items: center; text-align: left; color: #fff; transition: background .15s; }
+  .hqc:hover { background: #2A2F70; }
+  .hqc .ic { width: 50px; display: flex; justify-content: center; align-items: flex-end; height: 40px; flex: none; }
+  .hqc b { font-family: "Press Start 2P"; font-size: 9px; display: block; margin-bottom: 4px; letter-spacing: 1px; } .hqc small { font-size: 18px; color: var(--mute); display: block; line-height: 1.05; }
+  .hqc .t { flex: 1; min-width: 0; } .hqc .hqbar { height: 10px; margin-top: 5px; border-width: 1.5px; padding: 1.5px; }
+  .fresh { color: var(--cyan); }
+  @media (max-width: 1000px) { .hqgoals { grid-template-columns: 1fr 1fr; } .hqcols { grid-template-columns: 1fr; } }
+  @media (max-width: 600px) { .hq { padding: 130px 10px 10px; } .hqscreen { padding: 20px 16px; } .hqgoals, .hqcol.mid .hqcards { grid-template-columns: 1fr; } .hqhead h1 { font-size: 15px; } }
+  #v-island .legend { margin-top: 30px; }
+  .legend { max-width: 1300px; margin: 40px auto 0; background: rgba(14,16,48,.9); border-radius: 22px; padding: 22px 30px; display: flex; justify-content: space-between; color: #fff; gap: 10px; }
+  .lg { display: flex; flex-direction: column; align-items: center; gap: 10px; flex: 1; text-align: center; }
+  .lg .ico { height: 84px; display: flex; align-items: flex-end; }
+  .lg b { font-family: "Press Start 2P"; font-size: 9px; letter-spacing: 1px; color: var(--yellow); }
+  .lg span { font-size: 20px; color: #C9CBEA; }
+  .wrap { padding: 0 20px; }
+
+  footer { text-align: center; color: #fff; font-size: 10px; padding: 70px 20px 40px; opacity: .8; line-height: 2; }
+
+  /* ---------- GAME SCREEN (modal) ---------- */
+  .modal { position: fixed; inset: 0; z-index: 20; background: rgba(14,16,48,.7); display: none; align-items: center; justify-content: center; padding: 20px; }
+  .modal.on { display: flex; }
+  .screen { width: 560px; max-width: 100%; background: var(--navy); color: #fff; border: 4px solid var(--yellow); border-radius: 26px; padding: 34px; position: relative; animation: pop .22s ease-out; }
+  @keyframes pop { from { transform: scale(.85); opacity: 0; } }
+  .screen .close { position: absolute; top: 18px; right: 22px; font-size: 14px; color: var(--mute); padding: 6px; }
+  .screen .close:hover { color: #fff; }
+  .screen .top { display: flex; gap: 26px; align-items: flex-end; }
+  .screen .stage { width: 150px; height: 170px; display: flex; align-items: flex-end; justify-content: center; flex: none;
+                   background: linear-gradient(#7FD8F0, #BDEFF5); border-bottom: 16px solid var(--grass2); border-radius: 16px; overflow: hidden; }
+  .screen .tag { font-size: 9px; color: var(--yellow); }
+  .screen h3 { font-size: 20px; margin: 14px 0 8px; line-height: 1.5; }
+  .screen .kind { font-size: 24px; color: var(--mute); }
+  .screen .about { font-size: 26px; line-height: 1.1; margin: 24px 0; color: #DADCF5; }
+  .screen .big { font-size: 26px; color: var(--yellow); }
+  .screen .big span { font-family: "VT323"; font-size: 26px; color: var(--mute); letter-spacing: 0; }
+  .xp { margin-top: 22px; }
+  .xp .lbl { display: flex; justify-content: space-between; gap: 12px; text-align: right; font-size: 20px; color: var(--mute); margin-bottom: 8px; }
+  .xp .bar { height: 22px; border: 3px solid #fff; border-radius: 6px; padding: 3px; }
+  .xp .fill { height: 100%; width: 0; border-radius: 2px; transition: width .8s ease-out;
+              background: repeating-linear-gradient(90deg, var(--yellow) 0 12px, transparent 12px 15px); }
+  .modal { overflow-y: auto; }
+  .screen.wide { width: 920px; margin: auto; }
+  .an { margin-top: 30px; border-top: 2px solid rgba(255,255,255,.1); padding-top: 26px; }
+  .an h4 { font-size: 12px; color: var(--yellow); margin-bottom: 18px; }
+  .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 22px; }
+  .kpi { background: var(--navy2); border-radius: 14px; padding: 14px 16px; }
+  .kpi small { display: block; font-family: "Press Start 2P"; font-size: 8px; letter-spacing: 1px; color: var(--mute); margin-bottom: 10px; }
+  .kpi b { font-family: "Press Start 2P"; font-size: 15px; color: #fff; }
+  .kpi span { display: block; font-size: 20px; color: var(--mute); margin-top: 6px; }
+  .legend2 { display: flex; gap: 22px; font-size: 22px; color: #DADCF5; margin-bottom: 8px; }
+  .legend2 i { display: inline-block; width: 14px; height: 14px; margin-right: 8px; vertical-align: -1px; }
+  .chart { position: relative; }
+  .chart svg { display: block; width: 100%; height: auto; }
+  .chart text { font-family: "VT323", monospace; font-size: 17px; fill: var(--mute); }
+  .tip { position: absolute; pointer-events: none; background: #fff; color: var(--navy); border-radius: 10px; padding: 8px 12px; font-size: 20px; line-height: 1.1; white-space: nowrap; display: none; transform: translateX(-50%); }
+  .tip b { font-family: "Press Start 2P"; font-size: 9px; display: block; margin-bottom: 6px; }
+  .panel { background: var(--navy2); border-radius: 18px; padding: 18px 20px 10px; margin-bottom: 14px; position: relative; }
+  .ph { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; gap: 10px; }
+  .ph small { font-family: "Press Start 2P"; font-size: 9px; letter-spacing: 1px; color: var(--mute); }
+  .ph b { font-family: "Press Start 2P"; font-size: 16px; }
+  .ph span { font-size: 20px; color: var(--mute); }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .badges { display: flex; gap: 10px; flex-wrap: wrap; margin: 4px 0 6px; }
+  .badge { background: var(--navy); border: 3px solid var(--cyan); border-radius: 12px; padding: 8px 12px; font-size: 19px; color: #DADCF5; }
+  .badge b { font-family: "Press Start 2P"; font-size: 9px; color: var(--cyan); display: block; margin-bottom: 4px; }
+  .badge.y { border-color: var(--yellow); } .badge.y b { color: var(--yellow); }
+  .tip em { font-style: normal; color: #1E9E8F; }
+  .src { font-size: 18px; color: var(--mute); margin-top: 12px; line-height: 1.1; }
+  @media (max-width: 720px) { .kpis, .row2 { grid-template-columns: 1fr; } .kpi b { font-size: 13px; } }
+  .cmband { background: #1A1D3A; border-radius: 14px; margin: 22px 0 18px; padding: 10px 0 0; text-align: center; overflow: hidden; }
+  .cmband canvas { display: block; margin: 0 auto; max-width: 100%; height: auto; }
+  .cmcap { font-size: 8px; letter-spacing: 1px; color: var(--yellow); padding: 8px 0 12px; }
+  .timeline { display: flex; flex-wrap: wrap; gap: 10px; margin: -6px 0 22px; }
+  .timeline div { background: var(--navy2); border-radius: 10px; padding: 8px 12px; font-size: 21px; color: #fff; }
+  .timeline span { font-family: "Press Start 2P"; font-size: 8px; letter-spacing: 1px; color: var(--yellow); margin-right: 6px; }
+  .screen .gos { display: flex; gap: 12px; margin-top: 28px; } .screen .gos .go { flex: 1; margin-top: 0; }
+  .screen .go { display: block; margin-top: 28px; text-align: center; height: 50px; line-height: 50px; border-radius: 30px; background: var(--yellow); color: var(--navy); font-size: 12px; }
+
+  /* ---------- mobile ---------- */
+  @media (max-width: 1100px) { .grid { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 720px) {
+    body { background: linear-gradient(var(--sky1) 0, var(--sky2) 420px, var(--sea1) 420px, var(--sea2) 900px, var(--sea2)); }
+    .hud { height: auto; flex-wrap: wrap; padding: 14px 16px; gap: 12px; }
+    .brand { font-size: 10px; gap: 10px; } .brand img { width: 26px; height: 26px; }
+    .score b { font-size: 13px; } .score small { font-size: 8px; margin-bottom: 4px; }
+    .tabs { order: 3; width: 100%; margin: 0; } .tab { flex: 1; text-align: center; font-size: 10px; padding: 10px; }
+    .sun { width: 90px; height: 90px; left: 16px; top: 120px; }
+    .title { font-size: 20px; margin-top: 50px; } .sub { font-size: 22px; margin-bottom: 30px; }
+    .grid, #live { grid-template-columns: 1fr; padding: 0 16px; gap: 18px; } .rowlabel { padding: 0 16px; }
+    .card { height: 260px; }
+    .legend { flex-wrap: wrap; padding: 18px; } .lg { flex: 0 0 30%; }
+    .wrap { padding: 0 16px; }
+    .isl { width: 960px; } .rpgdialog { width: calc(100% - 32px); }    /* phone : the map scrolls sideways */
+    .screen { padding: 26px 22px; } .screen .stage { width: 110px; height: 130px; } .screen h3 { font-size: 15px; }
+  }
+</style>
+</head>
+<body>
+<div id="loader" aria-label="Loading"><canvas></canvas><div class="ldui"><div class="ldt px">THE ISLAND</div><div class="lds px">SAILING TO THE ISLAND<span class="dots">...</span></div></div></div>
+<script src="loader.js"></script>
+<header class="hud">
+  <a class="brand px" href="#games"><img src="assets/logo-island.svg" alt="">THE ISLAND</a>
+  <nav class="tabs px"><a class="tab" href="#games" data-v="games">GAMES</a><a class="tab" href="#island" data-v="island">ISLAND</a><button class="tab snd" id="snd" type="button" aria-label="Sound">♪ ON</button></nav>
+  <div class="score px"><small id="upd">TOTAL SCORE</small><b id="total">$ ????? /MO</b></div>
+</header>
+<div class="sun"></div>
+
+<main>
+  <section class="view" id="v-games">
+    <h1 class="title px">SELECT A GAME</h1>
+    <p class="sub">Every business I run, and what it makes each month.</p>
+    <div class="grid" id="live"></div>
+    <div class="rowlabel px" id="lockedLabel">UNDER CONSTRUCTION</div>
+    <div class="grid" id="locked"></div>
+  </section>
+
+  <section class="view" id="v-island">
+    <div class="isl-scroll" id="islScroll"><div class="isl">
+      <canvas id="islc" width="720" height="450"></canvas>
+      <div id="islItems"></div>
+    </div></div>
+    <div class="wrap"><div class="legend" id="legend"></div></div>
+  </section>
+</main>
+
+<footer class="px">PLAYER 1: SHEYENNE · MAP: MAURITIUS</footer>
+
+<div class="hq" id="hq"><div class="hqscreen" id="hqscreen"></div></div>
+<div class="modal" id="modal" style="z-index:30"><div class="screen" id="screen"></div></div>
+
+<script src="sound.js"></script>
+<script src="cashmachine.js"></script>
+<script src="data.js"></script>
+<script src="data-prive.js"></script>
+<script src="analytics.js"></script>
+<script src="plants.js"></script>
+<script src="buildings.js"></script>
+<script>
+/* ---------- pixel sprites ---------- */
+const C = { g:"#3FAE57", G:"#1E7A3E", l:"#8BE07A", b:"#9A6332", B:"#5E3A1C", p:"#FF6FB1", y:"#FBC406", w:"#FFFFFF", n:"#0E1030", k:"#C98A3A", K:"#8A5A22" };
+/* ---------- status lights and icons ---------- */
+const HAMMER = `<svg width="12" height="12" viewBox="0 0 6 6" shape-rendering="crispEdges" aria-hidden="true"><rect x="1" y="0" width="4" height="2" fill="#C8CCD6"/><rect x="0" y="0" width="1" height="2" fill="#8E92A4"/><rect x="2" y="2" width="1" height="4" fill="#C98A3A"/></svg>`;
+const WOOD = `<svg width="12" height="10" viewBox="0 0 6 5" shape-rendering="crispEdges" aria-hidden="true"><rect x="0" y="3" width="2" height="2" fill="#C98A3A"/><rect x="2" y="3" width="2" height="2" fill="#9A6332"/><rect x="4" y="3" width="2" height="2" fill="#C98A3A"/><rect x="1" y="1" width="2" height="2" fill="#9A6332"/><rect x="3" y="1" width="2" height="2" fill="#C98A3A"/></svg>`;
+const dot = st => `<i class="dot ${st}"></i>`;
+
+/* ---------- levels ---------- */
+const CUR = (window.SP_DATA && window.SP_DATA.currency) || "$";
+document.getElementById("total").textContent = CUR + " ????? /MO";
+// live buildings grow with revenue counted PER YEAR (monthly revenue x 12)
+const LEVELS = [
+  { id:"cabin",   name:"CABIN",        min:0,      label:"under $1k /yr".split("$").join(CUR) },
+  { id:"creole",  name:"CREOLE HOUSE", min:1000,   label:"$1k – $10k /yr".split("$").join(CUR) },
+  { id:"house",   name:"HOUSE",        min:10000,  label:"$10k – $50k /yr".split("$").join(CUR) },
+  { id:"villa",   name:"VILLA",        min:50000,  label:"$50k – $100k /yr".split("$").join(CUR) },
+  { id:"mansion", name:"MANSION",      min:100000, label:"$100k – $500k /yr".split("$").join(CUR) },
+  { id:"estate",  name:"ESTATE",       min:500000, label:"$500k + /yr".split("$").join(CUR) },
+];
+const levelOf = r => { let i = 0; LEVELS.forEach((l, k) => { if (r >= l.min) i = k; }); return i; };
+const subsTxt = n => "~" + Math.round(n / 1000).toLocaleString("en-US") + "K";
+const usd = n => CUR + Math.round(n).toLocaleString("en-US");
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" })[c]);
+
+const D = window.SP_DATA || { games: [] };
+// unannounced projects show as "Secret project" until their domain is bought.
+const PRIV = window.SP_PRIVATE || {};
+D.games.forEach(g => {
+  if (g.name) return;
+  if (g.id && PRIV[g.id]) Object.assign(g, PRIV[g.id], { hiddenOnline: true });
+  else Object.assign(g, { name: "Secret project", kind: "Under wraps", about: "Revealed once its domain name is secured.", secret: true });
+});
+const live = D.games.filter(g => g.status === "live").map(g => ({ ...g, known: typeof g.revenue === "number" }));
+live.forEach(g => { g.lv = g.known ? levelOf(g.revenue * 12) : 0; });
+live.sort((a, b) => (b.known ? b.revenue : -1) - (a.known ? a.revenue : -1));
+const build = D.games.filter(g => g.status === "build");
+const ideas = D.games.filter(g => g.status === "idea");
+const all = [...live, ...build, ...ideas];
+// buttons under a project: its website, and its store page when it has one
+const links = g => { const b = [g.url && [g.url, g.store ? "WEBSITE ▶" : "VISIT ▶"], g.store && [g.store, "GOOGLE PLAY ▶"]].filter(Boolean);
+  return b.length ? `<div class="gos">${b.map(([u, t]) => `<a class="go px" href="${esc(u)}" target="_blank" rel="noopener">${t}</a>`).join("")}</div>` : ""; };
+const pctTxt = g => typeof g.progress === "number" ? g.progress + " %" : "?? %";
+
+/* ---------- total score (counts up) ---------- */
+const totalEl = document.getElementById("total");
+if (live.length && live.every(g => g.known)) {
+  const total = live.reduce((s, g) => s + g.revenue, 0); const t0 = performance.now();
+  totalEl.textContent = usd(total) + " /MO";
+  if (!location.search.includes("still") && !matchMedia("(prefers-reduced-motion: reduce)").matches)
+  (function tick(t) { const k = Math.min(1, (t - t0) / 1400), e = 1 - Math.pow(1 - k, 3);
+    totalEl.textContent = usd(total * e) + " /MO"; if (k < 1) requestAnimationFrame(tick); })(t0);
+}
+if (D.updated) document.getElementById("upd").textContent = "TOTAL SCORE · " + D.updated.toUpperCase();
+
+/* ---------- GAMES ---------- */
+const money = g => g.known ? `${usd(g.revenue)}<span> /mo</span>` : `${CUR} ???<span> /mo</span>`;
+document.getElementById("live").innerHTML = live.map((g, i) => `
+  <button class="card" data-i="${i}"><span class="tag px">${dot("live")}LV ${g.known ? g.lv + 1 : "?"}</span>
+    <h2 class="px">${esc(g.name).toUpperCase()}</h2><p>${esc(g.kind)}</p>
+    <div class="money px">${money(g)}</div>${BLD.img(LEVELS[g.lv].id, 64, 84, 3)}
+    <div class="play px">PLAY ▶</div></button>`).join("");
+document.getElementById("locked").innerHTML =
+  build.map((g, i) => `<button class="card build" data-i="${live.length + i}"><span class="tag px">${dot("build")}BUILDING</span>
+    <h2 class="px">${esc(g.name).toUpperCase()}${g.hiddenOnline ? " 🔒" : ""}</h2><p>${esc(g.kind)}</p>
+    <div class="money px">${HAMMER} ${pctTxt(g)}</div>${BLD.img("construction", 70, 96, 3)}
+    <div class="play px">${g.eta ? "LIVE " + esc(g.eta).toUpperCase() : "COMING SOON"}</div></button>`).join("") +
+  ideas.map((g, i) => `<button class="card idea" data-i="${live.length + build.length + i}"><span class="tag px">${dot("idea")}NOT STARTED</span>
+    <h2 class="px">${esc(g.name).toUpperCase()}${g.hiddenOnline ? " 🔒" : ""}</h2><p>${esc(g.kind)}</p>
+    <div class="money px">${WOOD} later</div>${BLD.img("woodpile", 50, 80, 3)}
+    <div class="play px">ON THE LIST</div></button>`).join("");
+if (!build.length && !ideas.length) document.getElementById("lockedLabel").style.display = "none";
+
+/* ---------- ISLAND legend (the scene itself is drawn by island.js) ---------- */
+document.getElementById("legend").innerHTML = [["woodpile","NOT STARTED","pile of wood","idea"], ["construction","BUILDING","hammer + % done","build"], ...LEVELS.map(l => [l.id, l.name, l.label, "live"])]
+  .map(l => `<div class="lg"><div class="ico">${BLD.img(l[0], 72, 110, 2, "")}</div><b>${dot(l[3])}${l[1]}</b><span>${l[2]}</span></div>`).join("");
+
+/* ---------- analytics (revenue bars + subscribers line) ---------- */
+const A = window.SP_ANALYTICS || {};
+const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const mLabel = k => MON[+k.slice(5) - 1] + " " + k.slice(0, 4);
+const short = n => n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1).replace(/\.0$/, "") + "k" : String(Math.round(n));
+const nice = v => { const p = Math.pow(10, Math.floor(Math.log10(v))); return [1, 2, 2.5, 5, 10].map(s => s * p).find(s => s >= v); };
+let CH = null;
+function analytics(a) {
+  // ----- data: one row per month, from the first month with any data to the last
+  const keys = [...Object.keys(a.revenueEUR || {}), ...Object.keys(a.subsNet || {})].sort();
+  const months = []; let [y, m] = keys[0].split("-").map(Number); const [ly, lm] = keys[keys.length - 1].split("-").map(Number);
+  while (y < ly || (y === ly && m <= lm)) { months.push(y + "-" + String(m).padStart(2, "0")); if (++m > 12) { m = 1; y++; } }
+  let cum = 0, cumRev = 0;
+  const rows = months.map(k => {
+    const eur = a.revenueEUR?.[k], rv = typeof eur === "number" ? eur * (a.eurToUsd?.[k] || 1) : null;
+    const net = a.subsNet?.[k]; if (typeof net === "number") cum += net; if (rv !== null) cumRev += rv;
+    return { k, rev: rv, net: typeof net === "number" ? net : null, subs: typeof net === "number" ? cum : null, cumRev: k >= keys.find(q => a.revenueEUR?.[q] != null) ? cumRev : null };
+  });
+  const revs = rows.filter(r => r.rev !== null), totalRev = cumRev;
+  const best = revs.reduce((b, r) => (!b || r.rev > b.rev ? r : b), null), first = revs[0];
+
+  // ----- A: two floors, same month axis
+  const W = 840, L = 60, R = 18, T = 16, B = 32, iw = W - L - R, step = iw / rows.length, bw = Math.max(6, step * .62);
+  const x = i => L + step * i + step / 2;
+  const grid = (ih, max, fmt) => { let s = ""; for (let t = 0; t <= 4; t++) { const yy = T + ih - ih * t / 4;
+    s += `<line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" stroke="rgba(255,255,255,.07)" stroke-width="2"/><text x="${L - 10}" y="${yy + 5}" text-anchor="end">${fmt(max * t / 4)}</text>`; } return s; };
+  const xlab = H => rows.map((r, i) => (r.k.endsWith("-01") || (i === 0 && !rows[1]?.k.endsWith("-01"))) ? `<text x="${x(i)}" y="${H - 8}" text-anchor="middle">${mLabel(r.k).replace(" 20", " ’")}</text>` : "").join("");
+  const hits = (ih, f) => rows.map((r, i) => `<rect class="hit" data-k="${i}" x="${L + step * i}" y="${T}" width="${step}" height="${ih}" fill="transparent"/>`).join("") + `<line class="cur" x1="0" x2="0" y1="${T}" y2="${T + ih}" stroke="#fff" stroke-width="2" stroke-dasharray="4 4" style="display:none"/><circle class="dot" r="6" fill="#fff" style="display:none"/>`;
+
+  const H1 = 240, ih1 = H1 - T - B, maxR = nice(Math.max(best.rev, 1)), yR = v => T + ih1 - v / maxR * ih1;
+  let s1 = grid(ih1, maxR, n => CUR + short(n));
+  rows.forEach((r, i) => { if (r.rev !== null) s1 += `<rect x="${x(i) - bw / 2}" y="${yR(r.rev)}" width="${bw}" height="${T + ih1 - yR(r.rev)}" rx="3" fill="${r === best ? "#FBC406" : "#C99D10"}"/>`; });
+  s1 += `<text x="${x(rows.indexOf(best))}" y="${yR(best.rev) - 8}" text-anchor="middle" style="fill:#fff">${usd(best.rev)}</text>` + xlab(H1) + hits(ih1);
+
+  const hasSubs = Object.keys(a.subsNet || {}).length > 0;
+  const H2 = 220, ih2 = H2 - T - B, maxS = nice(Math.max(cum, 1)), yS = v => T + ih2 - v / maxS * ih2;
+  const pts = rows.map((r, i) => r.subs !== null ? [x(i), yS(r.subs)] : null).filter(Boolean);
+  let s2 = ""; if (hasSubs) { s2 = grid(ih2, maxS, short);
+  s2 += `<path d="M${pts[0][0]},${T + ih2} L${pts.map(p => p.join(",")).join(" L")} L${pts[pts.length - 1][0]},${T + ih2} Z" fill="rgba(63,224,208,.18)"/>`;
+  s2 += `<polyline points="${pts.map(p => p.join(",")).join(" ")}" fill="none" stroke="#3FE0D0" stroke-width="3" stroke-linejoin="round"/>`;
+  s2 += `<circle cx="${pts[pts.length - 1][0]}" cy="${pts[pts.length - 1][1]}" r="6" fill="#3FE0D0" stroke="#1A1D4A" stroke-width="3"/>` + xlab(H2) + hits(ih2); }
+  CH = { rows, x, W, yS };
+
+  // ----- B: achievements (running totals + milestone flags)
+  const Wc = 420, Lc = 54, Rc = 14, Hc = 250, Tc = 56, Bc = 30, ihc = Hc - Tc - Bc, xs = i => Lc + (Wc - Lc - Rc) * i / (rows.length - 1);
+  const milestones = (vals, list) => list.map(t => [vals.findIndex(v => v !== null && v >= t), t]).filter(([i]) => i >= 0);
+  const card = (vals, color, fmt, marks) => {
+    const max = nice(Math.max(...vals.filter(v => v !== null), 1)), yv = v => Tc + ihc - v / max * ihc; let s = "";
+    for (let t = 0; t <= 4; t++) { const yy = Tc + ihc - ihc * t / 4; s += `<line x1="${Lc}" x2="${Wc - Rc}" y1="${yy}" y2="${yy}" stroke="rgba(255,255,255,.07)" stroke-width="2"/><text x="${Lc - 8}" y="${yy + 5}" text-anchor="end">${fmt(max * t / 4)}</text>`; }
+    const p = vals.map((v, i) => v === null ? null : [xs(i), yv(v)]).filter(Boolean);
+    s += `<path d="M${p[0][0]},${Tc + ihc} L${p.map(q => q.join(",")).join(" L")} L${p[p.length - 1][0]},${Tc + ihc} Z" fill="${color}" fill-opacity=".18"/>`;
+    s += `<polyline points="${p.map(q => q.join(",")).join(" ")}" fill="none" stroke="${color}" stroke-width="3" stroke-linejoin="round"/>`;
+    marks.forEach(([i, t]) => { const px = xs(i), py = yv(vals[i]), txt = fmt(t), w = txt.length * 9 + 16;
+      s += `<line x1="${px}" x2="${px}" y1="${py}" y2="${py - 32}" stroke="#fff" stroke-width="2"/><rect x="${px - w / 2}" y="${py - 52}" width="${w}" height="22" rx="4" fill="${color}"/>`
+         + `<text x="${px}" y="${py - 35}" text-anchor="middle" style="fill:#0E1030;font-size:18px">${txt}</text><rect x="${px - 5}" y="${py - 5}" width="10" height="10" fill="#fff"/>`; });
+    rows.forEach((r, i) => { if (r.k.endsWith("-01") || (i === 0 && !rows[1]?.k.endsWith("-01"))) s += `<text x="${xs(i)}" y="${Hc - 8}" text-anchor="middle">${mLabel(r.k).replace(" 20", " ’")}</text>`; });
+    return `<svg viewBox="0 0 ${Wc} ${Hc}">${s}</svg>`;
+  };
+  const cumVals = rows.map(r => r.cumRev), subVals = rows.map(r => r.subs);
+  const rm = milestones(cumVals, [1000, 5000, 10000, 50000, 100000, 250000, 500000, 1000000].filter(t => t <= cumRev && (hasSubs ? t >= 10000 : true)));
+  const sm = !hasSubs ? [] : milestones(subVals, [10000, 100000, 200000, 300000, 400000, 500000, 1000000].filter(t => t <= cum));
+  const badges = [...rm.map(([i, t]) => ({ k: rows[i].k, h: `<div class="badge y"><b>${CUR}${short(t).toUpperCase()} EARNED</b>${mLabel(rows[i].k)}</div>` })),
+                  ...sm.map(([i, t]) => ({ k: rows[i].k, h: `<div class="badge"><b>${short(t).toUpperCase()} SUBS</b>${mLabel(rows[i].k)}</div>` }))]
+                  .sort((p, q) => p.k < q.k ? -1 : 1).map(b => b.h).join("");
+
+  return `<div class="an"><h4 class="px">ANALYTICS</h4>
+    <div class="kpis">
+      <div class="kpi"><small>TOTAL EARNED</small><b>${usd(totalRev)}</b><span>since ${mLabel(first.k)}</span></div>
+      <div class="kpi"><small>BEST MONTH</small><b>${usd(best.rev)}</b><span>${mLabel(best.k)}</span></div>
+      ${hasSubs ? `<div class="kpi"><small>SUBSCRIBERS</small><b>${subsTxt(cum)}</b><span>as of ${esc(a.subsAsOf || "")}</span></div>` : `<div class="kpi"><small>THIS MONTH</small><b>${usd(revs[revs.length - 1].rev)}</b><span>${mLabel(revs[revs.length - 1].k)}</span></div>`}
+    </div>
+    <div class="panel chart" id="chart"><div class="ph"><small>REVENUE PER MONTH</small><span>best: ${mLabel(best.k)}</span></div>
+      <svg viewBox="0 0 ${W} ${H1}" id="c1">${s1}</svg><div class="tip" id="tip"></div></div>
+    ${hasSubs ? `<div class="panel"><div class="ph"><small>SUBSCRIBERS</small><span>${subsTxt(cum)} today</span></div>
+      <svg viewBox="0 0 ${W} ${H2}" id="c2">${s2}</svg></div>` : ""}
+    <h4 class="px" style="margin-top:28px">ACHIEVEMENTS</h4>
+    <div class="row2">
+      <div class="panel"><div class="ph"><small>TOTAL EARNED</small><b style="color:#FBC406">${usd(totalRev)}</b></div>${card(cumVals, "#FBC406", n => CUR + short(n).toUpperCase(), rm)}</div>
+      ${hasSubs ? `<div class="panel"><div class="ph"><small>SUBSCRIBERS</small><b style="color:#3FE0D0">${short(cum).toUpperCase()}</b></div>${card(subVals, "#3FE0D0", n => short(n).toUpperCase(), sm)}</div>` : ""}
+    </div>
+    <div class="badges">${badges}</div>
+    <p class="src">Revenue is shown for the month it was earned (money is paid the month after), converted from euros at the ECB rate of the month it was paid.${hasSubs ? " Subscribers: YouTube Studio." : ""}</p></div>`;
+}
+function wireChart() {
+  const tip = document.getElementById("tip"), svgs = [document.getElementById("c1"), document.getElementById("c2")].filter(Boolean);
+  const show = i => { const r = CH.rows[i], px = CH.x(i), sc = svgs[0].getBoundingClientRect().width / CH.W;
+    svgs.forEach((svg, n) => { const c = svg.querySelector(".cur"); c.setAttribute("x1", px); c.setAttribute("x2", px); c.style.display = "";
+      const d = svg.querySelector(".dot"); if (n === 1 && r.subs !== null) { d.setAttribute("cx", px); d.setAttribute("cy", CH.yS(r.subs)); d.style.display = ""; } else d.style.display = "none"; });
+    tip.innerHTML = `<b>${mLabel(r.k).toUpperCase()}</b>${r.rev !== null ? usd(r.rev) + " earned" : "No revenue yet"}`
+      + (r.subs !== null ? `<br>${subsTxt(r.subs)} subscribers<br><em>+${subsTxt(r.net).slice(1)} this month</em>` : "");
+    tip.style.display = "block"; tip.style.left = Math.min(Math.max(px * sc + 22, 110), svgs[0].getBoundingClientRect().width - 90) + "px"; tip.style.top = "46px"; };
+  const hide = () => { tip.style.display = "none"; svgs.forEach(s => { s.querySelector(".cur").style.display = "none"; s.querySelector(".dot").style.display = "none"; }); };
+  svgs.forEach(svg => { svg.querySelectorAll(".hit").forEach(h => { h.addEventListener("mouseenter", () => show(+h.dataset.k)); h.addEventListener("click", () => show(+h.dataset.k)); });
+    svg.addEventListener("mouseleave", hide); });
+}
+
+
+/* ---------- build timeline : started, launched, days of build ---------- */
+const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const fmtDay = d => d.length === 7 ? MONTHS[+d.slice(5) - 1] + " " + d.slice(0, 4) : MONTHS[+d.slice(5, 7) - 1] + " " + +d.slice(8) + ", " + d.slice(0, 4);
+const daysBetween = (a, b) => Math.round((new Date((b.length === 7 ? b + "-01" : b) + "T00:00:00") - new Date((a.length === 7 ? a + "-01" : a) + "T00:00:00")) / 864e5);
+const todayIso = new Date().toISOString().slice(0, 10);
+function timeline(g) {
+  if (!g.started) return "";
+  const parts = [`<span>STARTED</span> ${fmtDay(g.started)}`];
+  if (g.launched) parts.push(`<span>LAUNCHED</span> ${fmtDay(g.launched)}`, `<span>BUILT IN</span> ${daysBetween(g.started, g.launched)} days`);
+  else if (g.status === "build") parts.push(`<span>BUILDING FOR</span> ${Math.max(0, daysBetween(g.started, todayIso))} days`);
+  return `<div class="timeline">${parts.map(p => `<div>${p}</div>`).join("")}</div>`;
+}
+
+/* ---------- game screen ---------- */
+const modal = document.getElementById("modal"), screen = document.getElementById("screen");
+/* the cash machine band : speed follows the monthly revenue, a little builder tinkers when there is none */
+const cashBand = g => { const r = CM.rateOf(g.status === "live" && g.known ? g.revenue : 0);
+  return `<div class="cmband"><canvas id="cm"></canvas><div class="cmcap px">${r === 0 ? "TUNING UP · FIRST DOLLAR SOON" : r > 3 ? "FULL SPEED" : "WARMING UP"}</div></div>`; };
+const mountCash = g => { const cv = document.getElementById("cm"); if (cv) CM.mount(cv, g.status === "live" && g.known ? g.revenue : 0, { scale: 3, still: location.search.includes("still") }); };
+let userClick = false;
+function open(i) {
+  const g = all[i]; let h = `<button class="close px" aria-label="Close">✕</button>`;
+  if (g.status === "live") {
+    const L = LEVELS[g.lv], N = LEVELS[g.lv + 1];
+    const yr = g.known ? g.revenue * 12 : 0, pct = !g.known ? 0 : N ? Math.min(100, (yr - L.min) / (N.min - L.min) * 100) : 100;
+    h += `<div class="top"><div class="stage">${BLD.img(L.id, 120, 140, 4, "")}</div>
+      <div><div class="tag px">${dot("live")}LIVE · LV ${g.known ? g.lv + 1 : "?"} · ${g.known ? L.name : "???"}</div><h3 class="px">${esc(g.name).toUpperCase()}</h3><div class="kind">${esc(g.kind)}</div></div></div>
+      ${g.about ? `<p class="about">${esc(g.about)}</p>` : ""}
+      ${timeline(g)}
+      <div class="big px">${money(g)}</div><div class="kind" style="margin-top:6px">about ${usd(yr)} a year</div>
+      ${cashBand(g)}
+      <div class="xp"><div class="lbl"><span>${g.known ? L.name : "???"}</span><span>${N ? "NEXT: " + N.name + " at " + usd(N.min) + " /yr" : "MAX LEVEL"}</span></div>
+      <div class="bar"><div class="fill" id="fill"></div></div></div>
+      ${A[g.name] ? analytics(A[g.name]) : ""}
+      ${links(g)}`;
+    screen.className = "screen" + (A[g.name] ? " wide" : "");
+    screen.innerHTML = h; requestAnimationFrame(() => requestAnimationFrame(() => { document.getElementById("fill").style.width = pct + "%"; }));
+    if (A[g.name]) wireChart();
+  } else if (g.status === "build") {
+    screen.className = "screen";
+    const p = typeof g.progress === "number" ? g.progress : 0;
+    screen.innerHTML = h + `<div class="top"><div class="stage">${BLD.img("construction", 110, 140, 4, "")}</div><div><div class="tag px">${dot("build")}BUILDING</div><h3 class="px">${esc(g.name).toUpperCase()}</h3><div class="kind">${esc(g.kind)}</div></div></div>
+      ${g.about ? `<p class="about">${esc(g.about)}</p>` : ""}
+      ${timeline(g)}
+      ${cashBand(g)}
+      <div class="xp"><div class="lbl"><span>${HAMMER} ${pctTxt(g)} DONE</span><span>${g.eta ? "LIVE " + esc(g.eta).toUpperCase() : "LAUNCH DATE ???"}</span></div><div class="bar"><div class="fill build" style="width:${p}%"></div></div></div>
+      ${links(g)}`;
+  } else {
+    screen.className = "screen";
+    screen.innerHTML = h + `<div class="top"><div class="stage">${BLD.img("woodpile", 70, 120, 5, "")}</div><div><div class="tag px">${dot("idea")}NOT STARTED</div><h3 class="px">${esc(g.name).toUpperCase()}</h3><div class="kind">${esc(g.kind)}</div></div></div>
+      ${g.about ? `<p class="about">${esc(g.about)}</p>` : ""}<p class="about" style="color:var(--mute)">The wood is ready. Building starts later.</p>${cashBand(g)}`;
+  }
+  modal.classList.add("on"); mountCash(g);
+  if (userClick) SFX.play(g.status === "live" ? "coin" : g.status === "build" ? "hammer" : "wood");
+  if (userClick && g.status === "live" && g.known) SFX.play("xp");
+}
+document.addEventListener("click", e => {
+  if (e.target.closest("#snd")) { const o = SFX.toggle(); sndBtn(); return; }
+  if (e.target.closest(".tab")) SFX.play("tab");
+  const b = e.target.closest("[data-i]"); if (b) { userClick = true; open(+b.dataset.i); userClick = false; return; }
+  if (e.target === document.getElementById("hq")) { location.hash = "#island"; return; }
+  if (e.target === modal || e.target.closest("#modal .close")) { modal.classList.remove("on"); SFX.play("close"); }
+});
+document.addEventListener("keydown", e => { if (e.key !== "Escape") return; if (modal.classList.contains("on")) { modal.classList.remove("on"); SFX.play("close"); } else if (location.hash === "#hq") location.hash = "#island"; });
+
+/* ---------- HQ : the page behind the cabin ---------- */
+const TODAY = new Date(); TODAY.setHours(0, 0, 0, 0);
+const ago = d => { if (!d) return ["—", ""]; const n = Math.round((TODAY - new Date(d + "T00:00:00")) / 864e5);
+  return [n <= 0 ? "today" : n === 1 ? "yesterday" : n + " days ago", n <= 3 ? "fresh" : ""]; };
+function renderHQ() {
+  const NX = all.find(g => g.next);   // the app planned next (secret online until its domain is bought)
+  const G = D.goals || {}, subs = Object.values((A["Faceless Channel"] || {}).subsNet || {}).reduce((a, b) => a + b, 0), yt = (live.find(g => g.name === "Faceless Channel") || {}).revenue || 0;
+  const nw = G.netWorthTarget ? Math.min(100, (G.netWorth || 0) / G.netWorthTarget * 100) : 0;
+  const sp = G.subscribersTarget ? Math.min(100, subs / G.subscribersTarget * 100) : 0, yp = G.youtubeMonthlyTarget ? Math.min(100, yt / G.youtubeMonthlyTarget * 100) : 0;
+  const card = (g, i) => { const st = g.status;
+    const ic = BLD.img(st === "live" ? LEVELS[g.lv].id : st === "build" ? "construction" : "woodpile", 36, 50, 2, "");
+    const line = (st === "live" ? `<span class="ok">${g.known ? usd(g.revenue) + " /mo" : "live"}</span>` : esc(g.kind)) + (g.started ? ` · since ${fmtDay(g.started).replace(/, \d{4}$/, "")}` : "");
+    return `<button class="hqc" data-i="${i}"><span class="ic">${ic}</span><span class="t"><b>${esc(g.name).toUpperCase()}${g.hiddenOnline ? " 🔒" : ""}</b><small>${line}${st === "build" ? " · " + pctTxt(g) : ""}</small>
+      ${st === "build" ? `<span class="hqbar b" style="display:block"><i style="width:${typeof g.progress === "number" ? g.progress : 0}%"></i></span>` : ""}</span></button>`; };
+  const col = (st, title, list, cls = "") => `<div class="hqcol ${cls}"><h3 class="px">${dot(st)}${title}<span>${list.length}</span></h3><div class="hqcards">${list.map(g => card(g, all.indexOf(g))).join("")}</div></div>`;
+  document.getElementById("hqscreen").innerHTML = `
+    <div class="hqhead">${BLD.img("cabin", 56, 70, 3, "")}<div><h1 class="px">HQ · MY PROJECTS</h1><p>${all.length} projects · ${live.length} live · ${build.length} building · ${ideas.length} not started</p></div><a class="close px" href="#island" aria-label="Close">✕</a></div>
+    <div class="hqgoals">
+      ${G.netWorthTarget ? `<div class="hqpanel"><h2 class="px">${usd(G.netWorthTarget).replace(",000,000", "M")} NET WORTH</h2><div class="l">${usd(G.netWorth || 0)}<span>${Math.round(nw)}%</span></div><div class="hqbar"><i style="width:${nw}%"></i></div><p class="hqby">by ${G.netWorthBy ? fmtDay(G.netWorthBy) : "?"}</p></div>` : ""}
+      <div class="hqpanel"><h2 class="px">${Math.round((G.subscribersTarget || 0) / 1000)}K SUBSCRIBERS</h2><div class="l">${subsTxt(subs)}<span>${Math.round(sp)}%</span></div><div class="hqbar"><i style="width:${sp}%"></i></div></div>
+      <div class="hqpanel"><h2 class="px">${usd(G.youtubeMonthlyTarget || 0).replace(",000", "K")} /MO YOUTUBE</h2><div class="l"><span class="${yp >= 100 ? "ok" : ""}">${usd(yt)}${yp >= 100 ? " ✓" : ""}</span><span>${yp >= 100 ? "done" : Math.round(yp) + "%"}</span></div><div class="hqbar"><i style="width:${yp}%"></i></div></div>
+      <div class="hqpanel"><h2 class="px">LAUNCH MY APPS</h2><div class="l">${esc(G.saas || "")}<span>?</span></div><div class="hqbar b"><i style="width:0%"></i></div></div>
+      ${NX ? `<div class="hqnext" data-i="${all.indexOf(NX)}" style="cursor:pointer">${BLD.img("woodpile", 34, 50, 2, "")}<div><b>COMING NEXT · ${esc(NX.name).toUpperCase()}${NX.hiddenOnline ? " 🔒" : ""}</b><p>${NX.secret ? "My next app. Its name stays secret for now." : esc(NX.about)}</p></div></div>` : ""}
+    </div>
+    ${G.later ? `<p class="hqlater">Later: ${esc(G.later)}</p>` : ""}
+    <div class="hqcols">${col("idea", "NOT STARTED", ideas)}${col("build", "BUILDING", build, "mid")}${col("live", "LIVE", live)}</div>`;
+}
+renderHQ();
+
+/* ---------- tabs ---------- */
+let wasHq = false;
+function sndBtn() { const b = document.getElementById("snd"); b.textContent = SFX.on ? "♪ ON" : "♪ OFF"; b.classList.toggle("off", !SFX.on); }
+sndBtn();
+function route() {
+  const hqOn = location.hash === "#hq";
+  if (hqOn && !wasHq) SFX.play("door"); else if (!hqOn && wasHq) SFX.play("close");
+  wasHq = hqOn;
+  document.getElementById("hq").classList.toggle("on", hqOn);
+  const v = hqOn || location.hash === "#island" || location.hash === "#garden" ? "island" : "games";
+  document.body.classList.toggle("on-island", v === "island");
+  document.querySelectorAll(".view").forEach(s => s.classList.toggle("on", s.id === "v-" + v));
+  document.querySelectorAll(".tab").forEach(t => t.classList.toggle("on", t.dataset.v === v));
+  window.scrollTo(0, 0);
+  const sc = document.getElementById("islScroll"); const center = () => { if (sc) sc.scrollLeft = (sc.scrollWidth - sc.clientWidth) / 2; };
+  if (v === "island") { center(); setTimeout(center, 50); }
+}
+window.addEventListener("hashchange", route); route(); window.addEventListener("load", route);
+const autoOpen = new URLSearchParams(location.search).get("open"); // e.g. ?open=0, used for screenshots
+if (autoOpen !== null && all[+autoOpen]) open(+autoOpen);
+</script>
+<script src="island.js"></script>
+</body></html>
