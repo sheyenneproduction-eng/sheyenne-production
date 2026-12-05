@@ -19,7 +19,7 @@ window.SP_DATA = {
     subscribersTarget: 400000,      // current count comes from analytics.js (YouTube Studio)
     youtubeMonthlyTarget: 10000,    // compared with the channel's revenue
     saas: "in progress",            // "Launch my apps"
-    netWorth: 36000,                // net worth today, in dollars
+    netWorth: 56400,                // net worth today, in dollars (bank + crypto and NFTs)
     netWorthTarget: 1000000,
     netWorthBy: "2027-12-16",       // deadline
     later: "1M subscribers · $300k a month",
